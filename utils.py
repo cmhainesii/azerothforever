@@ -28,6 +28,12 @@ WOW_CLASS_COLORS: dict[str, int] = {
 WOWHEAD_BASE_URL = "https://wowhead.com"
 
 
+def format_diff(val1: int, val2: int) -> str:
+    diff = val1 - val2
+    if diff > 0:
+        return f"+{diff}"
+    return str(diff)  # Handles negative ("-3") and zero ("0") naturally
+
 
 def to_wowhead_version(version: str) -> str:
     if version == "tbc":

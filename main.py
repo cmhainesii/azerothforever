@@ -8,6 +8,7 @@ import discord
 import os
 from discord.ext import commands
 
+from utils import format_diff
 
 from dotenv import load_dotenv
 
@@ -209,10 +210,13 @@ async def compare_characters(ctx: commands.Context,
                              first_name2: str, last_name2: str) -> None:
     assert bot.session is not None
     token = await bot.get_valid_blizzard_token()
-    char_data1 = await get_character_summary(bot.session, token, first_name1, last_name1)
-    char_data2 = await get_character_summary(bot.session, token, first_name2, last_name2)
+    char1 = await get_character_summary(bot.session, token, first_name1, last_name1)
+    char2 = await get_character_summary(bot.session, token, first_name2, last_name2)
 
-    if not char_data1 or "error" in char_data1:
+    c1_name = f"{first_name1.strip().lower().capitalize()} {last_name1.strip().lower().capitalize()}"
+    c2_name = f"{first_name2.strip().lower().capitalize()} {last_name2.strip().lower().capitalize()}"
+
+    if not char1 or "error" in char1:
         error_embed = discord.Embed(
             title="Character Summary Error",
             description=(f"An error occurred fetching data for '{first_name1} {last_name1}'."),
@@ -221,10 +225,39 @@ async def compare_characters(ctx: commands.Context,
         await ctx.send(embed=error_embed)
         return
 
+    level_difference = format_diff(char1['level'], char2['level'])
+    item_level_difference = format_diff(char1['ilvl'], char2['ilvl'])
+
     response_embed = discord.Embed(
         title="Character Comparison",
         color = discord.Color.orange()
     )
+
+    
+    response_embed.add_field(
+        name=c1_name, 
+        value=(
+            f"Level **{char1['level']}** {char1['race']} {char1['class']}\n"
+            f"Item Level: **{char1['ilvl']}"),
+            inline=True)
+
+    response_embed.add_field(
+        name="Difference",
+        value=(
+            f"Level: **{level_difference}**\n"
+            f"Item Level: **{item_level_difference}**"),
+            inline=True)
+
+    response_embed.add_field(
+        name=c2_name,
+        value=(
+            f"Level **{char2['level']}** {char2['race']} {char2['class']}\n"
+            f"Item Level: **{char2['ilvl']}"),
+            inline=True)
+
+    response_embed.set_footer(text=f"Perspective: {c1_name} | WoW: {char1['version'].capitalize()}")
+
+    await ctx.send(embed=response_embed)
 
 @bot.command(name="prof")
 async def character_professions(ctx: commands.Context, first_name: str, last_name: str) -> None:
