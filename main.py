@@ -9,11 +9,6 @@ import os
 from discord.ext import commands
 
 
-
-
-
-
-
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -24,7 +19,7 @@ intents = discord.Intents.default()
 intents.message_content = True
 
 # Create bot instance
-bot: AzerothBoth = AzerothBoth(command_prefix="!", intents=intents)
+bot: AzerothBot = AzerothBot(command_prefix="!", intents=intents)
 
 #bot = commands.Bot(command_prefix="!", intents=intents)
 
@@ -38,7 +33,7 @@ async def hello(ctx: commands.Context):
 
 
 
-@bot.command(name="inspect")
+@bot.command(name="inspect", aliases=['ins', 'i'])
 async def inspect_character(ctx: commands.Context, first_name: str, last_name:str) -> None:
 
     assert bot.session is not None
@@ -93,7 +88,7 @@ async def inspect_character(ctx: commands.Context, first_name: str, last_name:st
     else:
         embed = discord.Embed(
             description=f"**Equipment:**",
-            color=discord.Color.blue())
+            color=embed_color)
 
         for piece in equip["equipment"]:
             embed.add_field(name=piece.get("slot"), value=piece.get("name"), inline=True)
@@ -113,7 +108,7 @@ async def inspect_character(ctx: commands.Context, first_name: str, last_name:st
         
         embed = discord.Embed(
             description="**Stats:**",
-            color=discord.Color.blue()
+            color=embed_color
         )
 
         embed.add_field(name="Strength", value=stats.get("strength", 0), inline=True)
@@ -139,7 +134,7 @@ async def inspect_character(ctx: commands.Context, first_name: str, last_name:st
     else:
         embed = discord.Embed(
         description="**Professions:**",
-        color=discord.Color.blue())
+        color=embed_color)
 
         primary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}"for p in professions["primary"]]
         secondary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}" for p in professions["secondary"]]
@@ -159,6 +154,8 @@ async def inspect_character(ctx: commands.Context, first_name: str, last_name:st
         embed.set_footer(text=f"WoW {VERSION.capitalize()}: Profession Summary")
         responses.append(embed)
 
+    # Specs
+
     if not specs or "error" in specs:
         errors.append(discord.Embed(
             title="Specializations Not Found",
@@ -169,7 +166,7 @@ async def inspect_character(ctx: commands.Context, first_name: str, last_name:st
 
         embed = discord.Embed(
             description="**Specialization:**",
-            color=discord.Color.blue(),
+            color=embed_color,
         )
 
         trees: list[dict] = specs.get("trees", [])
@@ -206,7 +203,28 @@ async def inspect_character(ctx: commands.Context, first_name: str, last_name:st
         await ctx.author.send(embeds=errors)
 
     
+@bot.command(name="compare")
+async def compare_characters(ctx: commands.Context,
+                             first_name1: str, last_name1: str,
+                             first_name2: str, last_name2: str) -> None:
+    assert bot.session is not None
+    token = await bot.get_valid_blizzard_token()
+    char_data1 = await get_character_summary(bot.session, token, first_name1, last_name1)
+    char_data2 = await get_character_summary(bot.session, token, first_name2, last_name2)
 
+    if not char_data1 or "error" in char_data1:
+        error_embed = discord.Embed(
+            title="Character Summary Error",
+            description=(f"An error occurred fetching data for '{first_name1} {last_name1}'."),
+            color=discord.Color.red()
+        )
+        await ctx.send(embed=error_embed)
+        return
+
+    response_embed = discord.Embed(
+        title="Character Comparison",
+        color = discord.Color.orange()
+    )
 
 @bot.command(name="prof")
 async def character_professions(ctx: commands.Context, first_name: str, last_name: str) -> None:

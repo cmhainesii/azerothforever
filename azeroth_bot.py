@@ -11,15 +11,13 @@ load_dotenv()
 CLIENT_ID= os.getenv("BLIZZARD_CLIENT_ID", "")
 CLIENT_SECRET = os.getenv("BLIZZARD_CLIENT_SECRET", "")
 
-class AzerothBoth(commands.Bot):
+class AzerothBot(commands.Bot):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.session: aiohttp.ClientSession | None = None
         self._token_cache: dict[str, str | float] = {
             "access_token": "",
             "expires_at": 0.0 }
-        
-        
 
     async def setup_hook(self) -> None:
         timeout = aiohttp.ClientTimeout(total=10)
