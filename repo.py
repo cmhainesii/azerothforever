@@ -7,11 +7,6 @@ import time
 from utils import *
 
 
-
-
-
-
-
 async def get_realm_status(
         session: aiohttp.ClientSession,
         access_token: str,

@@ -7,6 +7,8 @@ import os
 from dotenv import load_dotenv
 load_dotenv()
 
+from character import Character
+
 # Grab client secret and ID to retrieve a Blizzard API token.
 CLIENT_ID= os.getenv("BLIZZARD_CLIENT_ID", "")
 CLIENT_SECRET = os.getenv("BLIZZARD_CLIENT_SECRET", "")
@@ -22,6 +24,7 @@ class AzerothBot(commands.Bot):
     async def setup_hook(self) -> None:
         timeout = aiohttp.ClientTimeout(total=10)
         self.session = aiohttp.ClientSession(timeout=timeout)
+        await self.add_cog(Character(self))
 
     async def close(self) -> None:
         if self.session and not self.session.closed:
