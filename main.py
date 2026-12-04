@@ -32,10 +32,14 @@ async def on_ready():
 async def hello(ctx: commands.Context):
     await ctx.send("Hello!")
 
+# -----------------------------------------------
+# Bot Commands
+# -----------------------------------------------
 
-
-@bot.command(name="inspect", aliases=['ins', 'i'])
-async def inspect_character(ctx: commands.Context, first_name: str, last_name:str) -> None:
+@bot.command(name="inspect", aliases=['ins', 'i'],
+             help="Detailed summary via DM")
+async def inspect_character(ctx: commands.Context, first_name: str = commands.parameter(
+    description="First Name"), last_name: str = commands.parameter(description="Last name")) -> None:
 
     assert bot.session is not None
     token = await bot.get_valid_blizzard_token()
@@ -204,10 +208,19 @@ async def inspect_character(ctx: commands.Context, first_name: str, last_name:st
         await ctx.author.send(embeds=errors)
 
     
-@bot.command(name="compare")
+@bot.command(name="compare",
+             help="Brief comparison of two players",)
 async def compare_characters(ctx: commands.Context,
-                             first_name1: str, last_name1: str,
-                             first_name2: str, last_name2: str) -> None:
+                             first_name1: str = commands.parameter(
+                                 description="Player 1 - First Name"
+                             ), last_name1: str = commands.parameter(
+                                 description="Player 1 - Last Name"
+                             ),
+                             first_name2: str = commands.parameter(
+                                 description="Player 2 - First Name"
+                             ), last_name2: str = commands.parameter(
+                                 description="Player 2 - Last Name"
+                             )) -> None:
     assert bot.session is not None
     token = await bot.get_valid_blizzard_token()
     char1 = await get_character_summary(bot.session, token, first_name1, last_name1)
@@ -259,8 +272,11 @@ async def compare_characters(ctx: commands.Context,
 
     await ctx.send(embed=response_embed)
 
-@bot.command(name="prof")
-async def character_professions(ctx: commands.Context, first_name: str, last_name: str) -> None:
+@bot.command(name="professions", aliases=["prof", "profs"],
+             help="Summary of characters professions")
+async def character_professions(ctx: commands.Context,
+                                first_name: str = commands.parameter(description="First Name"),
+                                last_name: str = commands.parameter(description="Last Name")) -> None:
     assert bot.session is not None
     token = await bot.get_valid_blizzard_token()
     professions = await get_character_professions(bot.session, token, first_name, last_name)
@@ -300,8 +316,10 @@ async def character_professions(ctx: commands.Context, first_name: str, last_nam
 
     await ctx.send(embed=response_embed)    
 
-@bot.command(name="equip", aliases=["equipment", "gear"])
-async def character_equip(ctx: commands.Context, first_name: str, last_name: str) -> None:
+@bot.command(name="equip", aliases=["equipment", "gear"],
+             help="Returns a list of a character's equipment")
+async def character_equip(ctx: commands.Context, first_name: str = commands.parameter(description="First Name"), 
+                          last_name: str = commands.parameter(description="Last Name")) -> None:
     assert bot.session is not None
     token = await bot.get_valid_blizzard_token()
     equip = await get_character_equipment(bot.session, token, first_name, last_name)
@@ -330,9 +348,16 @@ async def character_equip(ctx: commands.Context, first_name: str, last_name: str
     await ctx.send(embed=embed)
 
 
-@bot.command(name="stats")
-async def character_stats(ctx: commands.Context, first_name: str, last_name: str, mode = "effective") -> None:
-    is_effective: bool = mode.lower() not in ("base", "raw", "false", "no", "0")
+@bot.command(name="stats", aliases=['stat'],
+             help="Returns base or effective character stats")
+async def character_stats(ctx: commands.Context,
+                          first_name: str = commands.parameter(description="First Name"),
+                          last_name: str = commands.parameter(description="Last Name"),
+                          mode = commands.parameter(
+                              default= "effective",
+                              description="Set this to no or false to return base stats"
+                          )) -> None:
+    is_effective: bool = mode.lower() not in ("base", "raw", "false", "no", "0")    
 
     assert bot.session is not None
     token = await bot.get_valid_blizzard_token()
