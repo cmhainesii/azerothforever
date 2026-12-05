@@ -8,7 +8,7 @@ import azerothbot
 class Character(commands.Cog):
     """Commands for looking up player character summaries, gear, stats, and talents."""
 
-    def __init(self, bot: azerothbot.AzerothBot) -> None:
+    def __init__(self, bot: azerothbot.AzerothBot) -> None:
         self.bot = bot
 
     @commands.command(name="inspect", aliases=['ins', 'i'],
@@ -239,6 +239,15 @@ class Character(commands.Cog):
             error_embed = discord.Embed(
                 title="Character Summary Error",
                 description=(f"An error occurred fetching data for '{first_name1} {last_name1}'."),
+                color=discord.Color.red()
+            )
+            await ctx.send(embed=error_embed)
+            return
+
+        if not char2 or "error" in char2:
+            error_embed = discord.Embed(
+                title="Character Summary Error",
+                description=f"An error occurred fetching data for '{first_name2} {last_name2}'.",
                 color=discord.Color.red()
             )
             await ctx.send(embed=error_embed)
