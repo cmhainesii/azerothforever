@@ -16,171 +16,174 @@ class Character(commands.Cog):
     async def inspect_character(self, ctx: commands.Context, first_name: str = commands.parameter(
         description="First Name"), last_name: str = commands.parameter(description="Last name")) -> None:
 
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        char_name = f"{first_name.strip().lower().capitalize()} {last_name.strip().lower().capitalize()}"
 
-        summary, equip, stats, professions, specs = await asyncio.gather(
-            get_character_summary(self.bot.session, token, first_name, last_name),
-            get_character_equipment(self.bot.session, token, first_name, last_name),
-            get_character_stats(self.bot.session, token, first_name, last_name),
-            get_character_professions(self.bot.session, token, first_name, last_name),
-            get_character_specs(self.bot.session, token, first_name, last_name)
-        )
-
-
-        responses = []
-        errors = []
-
-        if not summary or "error" in summary:
-            errors.append(discord.Embed(
-                title="Character Summary Not Found",
-                description=summary.get("error", "An unknown error has occurred."),
-                color=discord.Color.red()))
-        else:
-            char_class: str = summary["class"]
-            embed_color = WOW_CLASS_COLORS.get(char_class, 0x5865F2)
-
-            raw_guild: str = summary['guild']
-            guild_display: str = raw_guild.replace(" | Guild: ", "") if raw_guild else "None"
-
-            embed = discord.Embed(
-                title=char_name,
-                description=f"Level **{summary['level']}** {summary['race']} {char_class}",
-                color=embed_color)
-
-            embed.add_field(name="Item Level", value=str(summary['ilvl']), inline=True)
-            embed.add_field(name="XP Progress", value=f"{summary['xp_progress_pct']}%", inline=True)
-            embed.add_field(name="Faction", value=summary['faction'], inline=True)
-            embed.add_field(name="Ruleset", value=summary['ruleset'], inline=True)
-            embed.add_field(name="Guild", value=guild_display, inline=True)
-
-            embed.set_footer(text=f"WoW {summary['version'].capitalize()}: Character Summary")
-
-            responses.append(embed)
-
-
-        if not equip or "error" in equip:
-            errors.append(discord.Embed(
-                title="Equipment Not Found",
-                description=equip.get("error"),
-                color=discord.Color.red()))
-        else:
-            embed = discord.Embed(
-                description=f"**Equipment:**",
-                color=embed_color)
-
-            for piece in equip["equipment"]:
-                embed.add_field(name=piece.get("slot"), value=piece.get("name"), inline=True)
-
-            embed.set_footer(text=f"WoW {equip['version'].capitalize()}: Equipment Summary")
-            responses.append(embed)
-
-        # Stats
-        if not stats or "error" in stats:
-            errors.append(discord.Embed(
-                title="Character Stats Error",
-                description=stats.get("error", "An unexpected error has occurred."),
-                color=discord.Color.red()))
+        async with ctx.typing():
         
-        else:
-        
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            char_name = f"{first_name.strip().lower().capitalize()} {last_name.strip().lower().capitalize()}"
+
+            summary, equip, stats, professions, specs = await asyncio.gather(
+                get_character_summary(self.bot.session, token, first_name, last_name),
+                get_character_equipment(self.bot.session, token, first_name, last_name),
+                get_character_stats(self.bot.session, token, first_name, last_name),
+                get_character_professions(self.bot.session, token, first_name, last_name),
+                get_character_specs(self.bot.session, token, first_name, last_name)
+            )
+
+
+            responses = []
+            errors = []
+
+            if not summary or "error" in summary:
+                errors.append(discord.Embed(
+                    title="Character Summary Not Found",
+                    description=summary.get("error", "An unknown error has occurred."),
+                    color=discord.Color.red()))
+            else:
+                char_class: str = summary["class"]
+                embed_color = WOW_CLASS_COLORS.get(char_class, 0x5865F2)
+
+                raw_guild: str = summary['guild']
+                guild_display: str = raw_guild.replace(" | Guild: ", "") if raw_guild else "None"
+
+                embed = discord.Embed(
+                    title=char_name,
+                    description=f"Level **{summary['level']}** {summary['race']} {char_class}",
+                    color=embed_color)
+
+                embed.add_field(name="Item Level", value=str(summary['ilvl']), inline=True)
+                embed.add_field(name="XP Progress", value=f"{summary['xp_progress_pct']}%", inline=True)
+                embed.add_field(name="Faction", value=summary['faction'], inline=True)
+                embed.add_field(name="Ruleset", value=summary['ruleset'], inline=True)
+                embed.add_field(name="Guild", value=guild_display, inline=True)
+
+                embed.set_footer(text=f"WoW {summary['version'].capitalize()}: Character Summary")
+
+                responses.append(embed)
+
+
+            if not equip or "error" in equip:
+                errors.append(discord.Embed(
+                    title="Equipment Not Found",
+                    description=equip.get("error"),
+                    color=discord.Color.red()))
+            else:
+                embed = discord.Embed(
+                    description=f"**Equipment:**",
+                    color=embed_color)
+
+                for piece in equip["equipment"]:
+                    embed.add_field(name=piece.get("slot"), value=piece.get("name"), inline=True)
+
+                embed.set_footer(text=f"WoW {equip['version'].capitalize()}: Equipment Summary")
+                responses.append(embed)
+
+            # Stats
+            if not stats or "error" in stats:
+                errors.append(discord.Embed(
+                    title="Character Stats Error",
+                    description=stats.get("error", "An unexpected error has occurred."),
+                    color=discord.Color.red()))
             
-            embed = discord.Embed(
-                description="**Stats:**",
-                color=embed_color
-            )
-
-            embed.add_field(name="Strength", value=stats.get("strength", 0), inline=True)
-            embed.add_field(name="Agility", value=stats.get("agility", 0), inline=True)
-            embed.add_field(name="Stamina", value=stats.get("stamina", 0), inline=True)
-            embed.add_field(name="Intellect", value=stats.get("intellect", 0), inline=True)
-            embed.add_field(name="Spirit", value=stats.get("spirit", 0), inline=True)
-            embed.add_field(name="Armor", value=stats.get("armor", 0), inline=True)
-
-            embed.set_footer(text="WoW Forever Character Stats")
-
-            responses.append(embed)
-        
-        
-        # Professions
-
-        if not professions or "error" in professions:
-            errors.append(discord.Embed(
-                title="Error Retrieving Profession Data",
-                description=professions.get("error", "An unknown error has occurred."),
-                color=discord.Color.red()))
-
-        else:
-            embed = discord.Embed(
-            description="**Professions:**",
-            color=embed_color)
-
-            primary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}"for p in professions["primary"]]
-            secondary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}" for p in professions["secondary"]]
-
-            embed.add_field(
-                name="Primary Professions:",
-                value="\n".join(primary) if primary else "None",
-                inline=False
-            )
-
-            embed.add_field(
-                name="Secondary Professions:",
-                value="\n".join(secondary) if secondary else "None",
-                inline=False
-            )
-
-            embed.set_footer(text=f"WoW {VERSION.capitalize()}: Profession Summary")
-            responses.append(embed)
-
-        # Specs
-
-        if not specs or "error" in specs:
-            errors.append(discord.Embed(
-                title="Specializations Not Found",
-                description=specs.get("error", "Unknown error"),
-                color=discord.Color.red()))
+            else:
             
-        else:
-
-            embed = discord.Embed(
-                description="**Specialization:**",
-                color=embed_color,
-            )
-
-            trees: list[dict] = specs.get("trees", [])
-            for tree_data in trees:
-                tree_name: str = tree_data.get("tree", "Unknown Tree")
-                talents: list[dict[str, str | int]] = tree_data.get("talents", [])
-
-                total_points: int = sum(int(t.get("rank", 0)) for t in talents)
-                talent_lines: list[str] = [
-                    f"• {t.get('name', 'Unknown')} ({t.get('rank', 0)})"
-                    for t in talents
-                ]
-
-                field_value: str = "\n".join(talent_lines) if talent_lines else "No points spent"
-                # Discord caps individual embed field values at 1024 characters
-                if len(field_value) > 1024:
-                    field_value = field_value[:1021] + "..."
-
-                embed.add_field(
-                    name=f"{tree_name} ({total_points})",
-                    value=field_value,
-                    inline=True,
+                
+                embed = discord.Embed(
+                    description="**Stats:**",
+                    color=embed_color
                 )
 
-            embed.set_footer(text=f"WoW {specs['version'].capitalize()}: Specialization Summary")
+                embed.add_field(name="Strength", value=stats.get("strength", 0), inline=True)
+                embed.add_field(name="Agility", value=stats.get("agility", 0), inline=True)
+                embed.add_field(name="Stamina", value=stats.get("stamina", 0), inline=True)
+                embed.add_field(name="Intellect", value=stats.get("intellect", 0), inline=True)
+                embed.add_field(name="Spirit", value=stats.get("spirit", 0), inline=True)
+                embed.add_field(name="Armor", value=stats.get("armor", 0), inline=True)
 
-            responses.append(embed)
+                embed.set_footer(text="WoW Forever Character Stats")
 
-        
-        if responses:
-            await ctx.author.send(embeds=responses)
+                responses.append(embed)
+            
+            
+            # Professions
 
-        if errors:
-            await ctx.author.send(embeds=errors)
+            if not professions or "error" in professions:
+                errors.append(discord.Embed(
+                    title="Error Retrieving Profession Data",
+                    description=professions.get("error", "An unknown error has occurred."),
+                    color=discord.Color.red()))
+
+            else:
+                embed = discord.Embed(
+                description="**Professions:**",
+                color=embed_color)
+
+                primary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}"for p in professions["primary"]]
+                secondary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}" for p in professions["secondary"]]
+
+                embed.add_field(
+                    name="Primary Professions:",
+                    value="\n".join(primary) if primary else "None",
+                    inline=False
+                )
+
+                embed.add_field(
+                    name="Secondary Professions:",
+                    value="\n".join(secondary) if secondary else "None",
+                    inline=False
+                )
+
+                embed.set_footer(text=f"WoW {VERSION.capitalize()}: Profession Summary")
+                responses.append(embed)
+
+            # Specs
+
+            if not specs or "error" in specs:
+                errors.append(discord.Embed(
+                    title="Specializations Not Found",
+                    description=specs.get("error", "Unknown error"),
+                    color=discord.Color.red()))
+                
+            else:
+
+                embed = discord.Embed(
+                    description="**Specialization:**",
+                    color=embed_color,
+                )
+
+                trees: list[dict] = specs.get("trees", [])
+                for tree_data in trees:
+                    tree_name: str = tree_data.get("tree", "Unknown Tree")
+                    talents: list[dict[str, str | int]] = tree_data.get("talents", [])
+
+                    total_points: int = sum(int(t.get("rank", 0)) for t in talents)
+                    talent_lines: list[str] = [
+                        f"• {t.get('name', 'Unknown')} ({t.get('rank', 0)})"
+                        for t in talents
+                    ]
+
+                    field_value: str = "\n".join(talent_lines) if talent_lines else "No points spent"
+                    # Discord caps individual embed field values at 1024 characters
+                    if len(field_value) > 1024:
+                        field_value = field_value[:1021] + "..."
+
+                    embed.add_field(
+                        name=f"{tree_name} ({total_points})",
+                        value=field_value,
+                        inline=True,
+                    )
+
+                embed.set_footer(text=f"WoW {specs['version'].capitalize()}: Specialization Summary")
+
+                responses.append(embed)
+
+            
+            if responses:
+                await ctx.author.send(embeds=responses)
+
+            if errors:
+                await ctx.author.send(embeds=errors)
 
     @commands.command(name="equip", aliases=["equipment", "gear"],
              help="Returns a list of a character's equipment")
@@ -266,7 +269,7 @@ class Character(commands.Cog):
             name=c1_name, 
             value=(
                 f"Level **{char1['level']}** {char1['race']} {char1['class']}\n"
-                f"Item Level: **{char1['ilvl']}"),
+                f"Item Level: **{char1['ilvl']}**"),
                 inline=True)
 
         response_embed.add_field(
@@ -280,7 +283,7 @@ class Character(commands.Cog):
             name=c2_name,
             value=(
                 f"Level **{char2['level']}** {char2['race']} {char2['class']}\n"
-                f"Item Level: **{char2['ilvl']}"),
+                f"Item Level: **{char2['ilvl']}**"),
                 inline=True)
 
         response_embed.set_footer(text=f"Perspective: {c1_name} | WoW: {char1['version'].capitalize()}")

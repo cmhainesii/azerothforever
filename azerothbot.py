@@ -1,3 +1,6 @@
+from http.client import NOT_EXTENDED
+
+import discord
 from discord.ext import commands
 import aiohttp
 
@@ -56,3 +59,24 @@ class AzerothBot(commands.Bot):
             print("Fetched fresh Blizzard API token.")
 
             return token
+
+    async def on_command_error(self, ctx: commands.Context[AzerothBot], error: commands.CommandError) -> None:
+        # Unwrap CommandInvokeError so you can inspect the actual exception if needed
+        error = getattr(error, "original", error)
+
+        if isinstance(error, commands.MissingRequiredArgument) and ctx.command:
+            embed = discord.Embed(
+                title="Missing Argument",
+                description=(
+                    f"Missing required argument: `{error.param.name}`\n"
+                    f"**Usage:** `{ctx.prefix}{ctx.command.qualified_name} {ctx.command.signature}"
+                ),
+                color=discord.Color.red()
+            )
+            await ctx.send(embed=embed)
+
+        elif isinstance(error, commands.CommandNotFound):
+            return
+
+        else:
+            raise error
