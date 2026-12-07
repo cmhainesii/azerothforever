@@ -298,31 +298,34 @@ class Character(commands.Cog):
                                ctx: commands.Context,
                                first_name: str = commands.parameter(description="First Name"),
                                last_name: str = commands.parameter(description="Last Name")) -> None:
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        data = await get_quests_inprogress(self.bot.session, token, first_name, last_name)
 
-        if not data or "error" in data:
-            error_embed = discord.Embed(
-                title="Error Retrieving Quest Data",
-                description=data.get("error", "An unknown error has occurred."),
-                color=discord.Color.red())
+        async with ctx.typing():
 
-            await ctx.send(embed=error_embed)
-            return
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            data = await get_quests_inprogress(self.bot.session, token, first_name, last_name)
 
-        embed = discord.Embed(
-            title="Quests: In-Progress",
-            description=f"For: **{data.get("name", "Unknown Name")}**",
-            color=discord.Color.orange()
-        )
+            if not data or "error" in data:
+                error_embed = discord.Embed(
+                    title="Error Retrieving Quest Data",
+                    description=data.get("error", "An unknown error has occurred."),
+                    color=discord.Color.red())
 
-        quests = data.get("results", [])
-        for quest in quests:
-            embed.add_field(name=quest.get("name", "Unknown Name"), value="\u200b", inline=True)
+                await ctx.send(embed=error_embed)
+                return
 
-        embed.set_footer(text="WoW Forever: Quests In-Progress")
-        await ctx.send(embed=embed)
+            embed = discord.Embed(
+                title="Quests: In-Progress",
+                description=f"For: **{data.get("name", "Unknown Name")}**",
+                color=discord.Color.orange()
+            )
+
+            quests = data.get("results", [])
+            for quest in quests:
+                embed.add_field(name=quest.get("name", "Unknown Name"), value="\u200b", inline=True)
+
+            embed.set_footer(text="WoW Forever: Quests In-Progress")
+            await ctx.send(embed=embed)
 
 
 
@@ -331,44 +334,47 @@ class Character(commands.Cog):
     async def character_professions(self, ctx: commands.Context,
                                     first_name: str = commands.parameter(description="First Name"),
                                     last_name: str = commands.parameter(description="Last Name")) -> None:
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        professions = await get_character_professions(self.bot.session, token, first_name, last_name)
-        char_name = f"{first_name.strip().lower().capitalize()} {last_name.strip().lower().capitalize()}"
 
-        if not professions or "error" in professions:
-            error_embed = discord.Embed(
-                title="Error Retrieving Profession Data",
-                description=professions.get("error", "An unknown error has occurred."),
-                color=discord.Color.red()
+        async with ctx.typing():
+
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            professions = await get_character_professions(self.bot.session, token, first_name, last_name)
+            char_name = f"{first_name.strip().lower().capitalize()} {last_name.strip().lower().capitalize()}"
+
+            if not professions or "error" in professions:
+                error_embed = discord.Embed(
+                    title="Error Retrieving Profession Data",
+                    description=professions.get("error", "An unknown error has occurred."),
+                    color=discord.Color.red()
+                )
+                await ctx.send(embed=error_embed)
+                return
+
+            response_embed = discord.Embed(
+                title="Profession Summary",
+                description=f"For: **{char_name}**",
+                color=discord.Color.orange()
             )
-            await ctx.send(embed=error_embed)
-            return
 
-        response_embed = discord.Embed(
-            title="Profession Summary",
-            description=f"For: **{char_name}**",
-            color=discord.Color.orange()
-        )
+            
 
-        
+            primary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}"for p in professions["primary"]]
+            secondary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}" for p in professions["secondary"]]
 
-        primary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}"for p in professions["primary"]]
-        secondary = [f"**{p['name']}**: {p['skill']} / {p['max_skill']}" for p in professions["secondary"]]
+            response_embed.add_field(
+                name="Primary Professions:",
+                value="\n".join(primary) if primary else "None",
+                inline=False
+            )
 
-        response_embed.add_field(
-            name="Primary Professions:",
-            value="\n".join(primary) if primary else "None",
-            inline=False
-        )
+            response_embed.add_field(
+                name="Secondary Professions:",
+                value="\n".join(secondary) if secondary else "None",
+                inline=False
+            )
 
-        response_embed.add_field(
-            name="Secondary Professions:",
-            value="\n".join(secondary) if secondary else "None",
-            inline=False
-        )
-
-        await ctx.send(embed=response_embed)    
+            await ctx.send(embed=response_embed)    
 
     @commands.command(name="stats", aliases=['stat'],
                 help="Returns base or effective character stats")
@@ -379,39 +385,42 @@ class Character(commands.Cog):
                                 default= "effective",
                                 description="Must be set to either 'effective' or 'base'"
                             )) -> None:
-        is_effective: bool = mode.lower() not in ("base", "raw", "false", "no", "0")    
 
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        data = await get_character_stats(self.bot.session, token, first_name, last_name, is_effective)
+        async with ctx.typing():
+        
+            is_effective: bool = mode.lower() not in ("base", "raw", "false", "no", "0")    
 
-        if not data or "error" in data:
-            error_embed = discord.Embed(
-                title="Character Stats Error",
-                description=data.get("error", "An unexpected error has occurred."),
-                color=discord.Color.red()
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            data = await get_character_stats(self.bot.session, token, first_name, last_name, is_effective)
+
+            if not data or "error" in data:
+                error_embed = discord.Embed(
+                    title="Character Stats Error",
+                    description=data.get("error", "An unexpected error has occurred."),
+                    color=discord.Color.red()
+                )
+                await ctx.send(embed=error_embed)
+                return
+
+            stat_type = "effective" if is_effective == True else "base"
+            embed = discord.Embed(
+                title=f"Character {stat_type.capitalize()} Stats",
+                description="Results:",
+                color=discord.Color.blue()
             )
-            await ctx.send(embed=error_embed)
-            return
 
-        stat_type = "effective" if is_effective == True else "base"
-        embed = discord.Embed(
-            title=f"Character {stat_type.capitalize()} Stats",
-            description="Results:",
-            color=discord.Color.blue()
-        )
+            embed.add_field(name="**Name: **", value=f"**{data.get("name", "Unknown Name")}**", inline = False)
+            embed.add_field(name="Strength", value=data.get("strength", 0), inline=True)
+            embed.add_field(name="Agility", value=data.get("agility", 0), inline=True)
+            embed.add_field(name="Stamina", value=data.get("stamina", 0), inline=True)
+            embed.add_field(name="Intellect", value=data.get("intellect", 0), inline=True)
+            embed.add_field(name="Spirit", value=data.get("spirit", 0), inline=True)
+            embed.add_field(name="Armor", value=data.get("armor", 0), inline=True)
 
-        embed.add_field(name="**Name: **", value=f"**{data.get("name", "Unknown Name")}**", inline = False)
-        embed.add_field(name="Strength", value=data.get("strength", 0), inline=True)
-        embed.add_field(name="Agility", value=data.get("agility", 0), inline=True)
-        embed.add_field(name="Stamina", value=data.get("stamina", 0), inline=True)
-        embed.add_field(name="Intellect", value=data.get("intellect", 0), inline=True)
-        embed.add_field(name="Spirit", value=data.get("spirit", 0), inline=True)
-        embed.add_field(name="Armor", value=data.get("armor", 0), inline=True)
+            embed.set_footer(text="WoW Forever Character Stats")
 
-        embed.set_footer(text="WoW Forever Character Stats")
-
-        await ctx.send(embed=embed)    
+            await ctx.send(embed=embed)    
 
     @commands.command(name="status",
              aliases=['servers', 'server'],
@@ -419,32 +428,34 @@ class Character(commands.Cog):
     async def realm_status(self, ctx: commands.Context, region = commands.parameter(default= "us", description="Optionally specify a region")) -> None:
         region = region.strip().lower()
 
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        data = await get_realm_status(self.bot.session, token, region)
+        async with ctx.typing():
 
-        if not data or "error" in data:
-            error_embed = discord.Embed(
-                title="Realm Status Error",
-                description=data['error'],
-                color=discord.Color.red()
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            data = await get_realm_status(self.bot.session, token, region)
+
+            if not data or "error" in data:
+                error_embed = discord.Embed(
+                    title="Realm Status Error",
+                    description=data['error'],
+                    color=discord.Color.red()
+                )
+                await ctx.send(embed=error_embed)
+                return
+
+
+            status_data = data.get("rulesets", [])
+            embed = discord.Embed(
+                title=f"Server Status: {region.upper()}",
+                color=discord.Color.blue()
             )
-            await ctx.send(embed=error_embed)
-            return
 
+            for s in status_data:
+                embed.add_field(name=s.get("name", "Unknown Name"), value=s.get("status", "Unknown Status"), inline=True)
 
-        status_data = data.get("rulesets", [])
-        embed = discord.Embed(
-            title="Server Status",
-            color=discord.Color.blue()
-        )
+            embed.set_footer(text="WoW Forever Server/Ruleset Status")
 
-        for s in status_data:
-            embed.add_field(name=s.get("name", "Unknown Name"), value=s.get("status", "Unknown Status"), inline=True)
-
-        embed.set_footer(text="WoW Forever Server/Ruleset Status")
-
-        await ctx.send(embed=embed)
+            await ctx.send(embed=embed)
 
     @commands.command(name="char", aliases=["character"],
                 help="Brief character summary")
@@ -452,213 +463,223 @@ class Character(commands.Cog):
                                 first_name: str = commands.parameter(description="First Name"),
                                 last_name: str = commands.parameter(description="Last Name")) -> None:
 
-        
-        token = await self.bot.get_valid_blizzard_token()
-        assert self.bot.session is not None
-        summary = await get_character_summary(self.bot.session, token, first_name, last_name)
+        async with ctx.typing():
+            token = await self.bot.get_valid_blizzard_token()
+            assert self.bot.session is not None
+            summary = await get_character_summary(self.bot.session, token, first_name, last_name)
 
-        if "error" in summary:
-            error_embed = discord.Embed(
-                title="Character Not Found",
-                description=summary["error"],
-                color=discord.Color.red(),
+            if "error" in summary:
+                error_embed = discord.Embed(
+                    title="Character Not Found",
+                    description=summary["error"],
+                    color=discord.Color.red(),
+                )
+                await ctx.send(embed=error_embed)
+                return
+            
+            char_class: str = summary["class"]
+            embed_color = WOW_CLASS_COLORS.get(char_class, 0x5865F2)
+
+            raw_guild: str = summary['guild']
+            guild_display: str = raw_guild.replace(" | Guild: ", "") if raw_guild else "None"
+
+            embed = discord.Embed(
+                title=f"{summary['first_name']} {summary['last_name']}",
+                description=f"Level **{summary['level']}** {summary['race']} {char_class}",
+                color=embed_color
             )
-            await ctx.send(embed=error_embed)
-            return
-        
-        char_class: str = summary["class"]
-        embed_color = WOW_CLASS_COLORS.get(char_class, 0x5865F2)
 
-        raw_guild: str = summary['guild']
-        guild_display: str = raw_guild.replace(" | Guild: ", "") if raw_guild else "None"
+            embed.add_field(name="Item Level", value=str(summary['ilvl']), inline=True)
+            embed.add_field(name="XP Progress", value=f"{summary['xp_progress_pct']}%", inline=True)
+            embed.add_field(name="Faction", value=summary['faction'], inline=True)
+            embed.add_field(name="Ruleset", value=summary['ruleset'], inline=True)
+            embed.add_field(name="Guild", value=guild_display, inline=True)
 
-        embed = discord.Embed(
-            title=f"{summary['first_name']} {summary['last_name']}",
-            description=f"Level **{summary['level']}** {summary['race']} {char_class}",
-            color=embed_color
-        )
+            embed.set_footer(text=f"WoW: {summary['version'].capitalize()} Character Summary")
 
-        embed.add_field(name="Item Level", value=str(summary['ilvl']), inline=True)
-        embed.add_field(name="XP Progress", value=f"{summary['xp_progress_pct']}%", inline=True)
-        embed.add_field(name="Faction", value=summary['faction'], inline=True)
-        embed.add_field(name="Ruleset", value=summary['ruleset'], inline=True)
-        embed.add_field(name="Guild", value=guild_display, inline=True)
+            await ctx.send(embed=embed)
 
-        embed.set_footer(text=f"WoW: {summary['version'].capitalize()} Character Summary")
+    @commands.command(name="item_search", aliases=["search", "isearch", "is"],
+             help="Search for an item ID by name")
+    async def item_search(self, ctx: commands.Context, *,
+                        search_query: str = commands.parameter(description="Your Search Query")) -> None:
 
-        await ctx.send(embed=embed)
+        async with ctx.typing():
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            data = await search_items(self.bot.session, token, search_query)
+
+            if not data or "error" in data:
+                error_embed = discord.Embed(
+                    title="Item Search Error",
+                    description=data.get("error", "Unknown error."),
+                    color=discord.Color.red()
+                )
+                await ctx.send(embed=error_embed)
+                return
+
+            # Build embed response
+            embed = discord.Embed(
+                title="Item Search",
+                description="Results:",
+                color=discord.Color.blue()
+            )
+            for r in data.get("results", []):
+                embed.add_field(name=r.get("id", 0), value=r.get("name", "Unknown Item"), inline=True)
+            embed.set_footer(text="WoW Forever Item Search")
+
+            await ctx.send(embed=embed)
 
     @commands.command(name="item",
              aliases=['itm'],
              help="Brief item summary & WoWHead URL")
     async def item_summary(self, ctx: commands.Context, item_id: str = commands.parameter(description="Item ID")) -> None:
 
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        data = await get_item_summary(self.bot.session, token, item_id)
+        async with ctx.typing():
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            data = await get_item_summary(self.bot.session, token, item_id)
 
-        if not data or "error" in data:
-            error_embed = discord.Embed(
-                title="Item Summary Error",
-                description=data.get("error", "Unknown error."),
-                color=discord.Color.red()
+            if not data or "error" in data:
+                error_embed = discord.Embed(
+                    title="Item Summary Error",
+                    description=data.get("error", "Unknown error."),
+                    color=discord.Color.red()
+                )
+                await ctx.send(embed=error_embed)
+                return
+            embed = discord.Embed(
+                title="Item Summary:",
+                color=discord.Color.blue()
             )
-            await ctx.send(embed=error_embed)
-            return
-        embed = discord.Embed(
-            title="Item Summary:",
-            color=discord.Color.blue()
-        )
-        embed.add_field(name="Name", value=data.get("name", "Unknown Name"), inline=True)
-        embed.add_field(name="WowHead", value=data.get("wowhead_url", ""), inline=False)
-        embed.add_field(name="Level", value=data.get("level",0), inline=True)
-        embed.add_field(name="Id", value=data.get("id", 0), inline=True)
-        embed.add_field(name="Required Level", value=data.get("req_level", 0), inline=True)
-        embed.add_field(name="Item Class", value=data.get("item_class", "Unknown Item Class"), inline=True)
-        embed.add_field(name="Item Subclass", value=data.get("item_subclass", "Unknown Item Subclass"), inline=True)
-        embed.add_field(name="Vendor Price", value=data.get("purchase_price", 0))
-        embed.set_footer(text="WoW Forever Item Summary")
+            embed.add_field(name="Name", value=data.get("name", "Unknown Name"), inline=True)
+            embed.add_field(name="WowHead", value=data.get("wowhead_url", ""), inline=False)
+            embed.add_field(name="Level", value=data.get("level",0), inline=True)
+            embed.add_field(name="Id", value=data.get("id", 0), inline=True)
+            embed.add_field(name="Required Level", value=data.get("req_level", 0), inline=True)
+            embed.add_field(name="Item Class", value=data.get("item_class", "Unknown Item Class"), inline=True)
+            embed.add_field(name="Item Subclass", value=data.get("item_subclass", "Unknown Item Subclass"), inline=True)
+            embed.add_field(name="Vendor Price", value=data.get("purchase_price", 0))
+            embed.set_footer(text="WoW Forever Item Summary")
 
-        await ctx.send(embed=embed)
+            await ctx.send(embed=embed)
 
     @commands.command(name="creature",
              help="Brief creature summary & WoWHead URL")
     async def creature_summary(self, ctx: commands.Context,
                             creature_id: str = commands.parameter(description="Creature ID")) -> None:
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        data = await get_creature_summary(self.bot.session, token, creature_id)
 
-        if not data or "error" in data:
-            error_embed = discord.Embed(
-                title="Creature Summary Error:",
-                description=data.get("error", "Unknown error."),
-                color=discord.Color.red()
+        async with ctx.typing():
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            data = await get_creature_summary(self.bot.session, token, creature_id)
+
+            if not data or "error" in data:
+                error_embed = discord.Embed(
+                    title="Creature Summary Error:",
+                    description=data.get("error", "Unknown error."),
+                    color=discord.Color.red()
+                )
+                await ctx.send(embed=error_embed)
+                return
+
+            embed = discord.Embed(
+                title="Creature Summary:",
+                color=discord.Color.blue()
             )
-            await ctx.send(embed=error_embed)
-            return
 
-        embed = discord.Embed(
-            title="Creature Summary:",
-            color=discord.Color.blue()
-        )
+            embed.add_field(name="Name", value=data.get("name", "Unknown Name"), inline=True)
+            embed.add_field(name="WowHead Link", value=data.get("wowhead_url",""), inline=False)
+            embed.add_field(name="Type", value=data.get("type", "Unknown Type"), inline=True)
+            embed.add_field(name="Family", value=data.get("family", "Unknown Family"), inline=True)
+            embed.add_field(name="Tameable?", value=data.get("tameable", "Unknown"), inline=True)
 
-        embed.add_field(name="Name", value=data.get("name", "Unknown Name"), inline=True)
-        embed.add_field(name="WowHead Link", value=data.get("wowhead_url",""), inline=False)
-        embed.add_field(name="Type", value=data.get("type", "Unknown Type"), inline=True)
-        embed.add_field(name="Family", value=data.get("family", "Unknown Family"), inline=True)
-        embed.add_field(name="Tameable?", value=data.get("tameable", "Unknown"), inline=True)
+            embed.set_footer(text="WoW Forever Creature Summary")
 
-        embed.set_footer(text="WoW Forever Creature Summary")
+            await ctx.send(embed=embed)
 
-        await ctx.send(embed=embed)
-
-    @commands.command(name="item_search", aliases=["search", "isearch", "is"],
-             help="Search for an item ID by name")
-    async def item_search(self, ctx: commands.Context, *,
-                        search_query: str = commands.parameter(description="Your Search Query")) -> None:
-        
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        data = await search_items(self.bot.session, token, search_query)
-
-        if not data or "error" in data:
-            error_embed = discord.Embed(
-                title="Item Search Error",
-                description=data.get("error", "Unknown error."),
-                color=discord.Color.red()
-            )
-            await ctx.send(embed=error_embed)
-            return
-
-        # Build embed response
-        embed = discord.Embed(
-            title="Item Search",
-            description="Results:",
-            color=discord.Color.blue()
-        )
-        for r in data.get("results", []):
-            embed.add_field(name=r.get("id", 0), value=r.get("name", "Unknown Item"), inline=True)
-        embed.set_footer(text="WoW Forever Item Search")
-
-        await ctx.send(embed=embed)
+    
 
     @commands.command(name="creature_search", aliases=["csearch", "cs"],
              help="Search for a creature ID by name")
     async def creature_search(self, ctx: commands.Context, *,
                             search_query: str = commands.parameter(description="Your Search Query")) -> None:
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        data = await search_creatures(self.bot.session, token, search_query)
 
-        if not data or "error" in data:
-            error_embed = discord.Embed(
-                title="Creature Search Error",
-                description=data.get("error", "Unknown error."),
-                color=discord.Color.red()
+        async with ctx.typing():
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            data = await search_creatures(self.bot.session, token, search_query)
+
+            if not data or "error" in data:
+                error_embed = discord.Embed(
+                    title="Creature Search Error",
+                    description=data.get("error", "Unknown error."),
+                    color=discord.Color.red()
+                )
+                await ctx.send(embed=error_embed)
+                return
+
+            embed = discord.Embed(
+                title="Creature Search Results:",
+                description="Search WoW Forever Creatures",
+                color=discord.Color.blue()
             )
-            await ctx.send(embed=error_embed)
-            return
 
-        embed = discord.Embed(
-            title="Creature Search Results:",
-            description="Search WoW Forever Creatures",
-            color=discord.Color.blue()
-        )
+            for r in data.get("results", []):
+                embed.add_field(name=r.get("id", 0), value=r.get("name", "Unknown Creature"), inline=True)
 
-        for r in data.get("results", []):
-            embed.add_field(name=r.get("id", 0), value=r.get("name", "Unknown Creature"), inline=True)
+            embed.set_footer(text=f"WoW Forever Creature Search")
 
-        embed.set_footer(text=f"WoW Forever Creature Search")
-
-        await ctx.send(embed=embed)
+            await ctx.send(embed=embed)
 
     @commands.command(name="specs", aliases=["spec", "talents"],
              help="List a characters tallent points")
     async def character_specs(self, ctx: commands.Context,
                             first_name: str = commands.parameter(description="First Name"),
                             last_name: str = commands.parameter(description="Last Name")) -> None:
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        specs = await get_character_specs(self.bot.session, token, first_name, last_name)
 
-        if not specs or "error" in specs:
-            error_embed = discord.Embed(
-                title="Specializations Not Found",
-                description=specs.get("error", "Unknown error"),
-                color=discord.Color.red(),
-            )
-            await ctx.send(embed=error_embed)
-            return
+        async with ctx.typing():
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            specs = await get_character_specs(self.bot.session, token, first_name, last_name)
 
-        embed = discord.Embed(
-            title="Specializations:",
-            description=f"**{specs['character']}**",
-            color=discord.Color.blue(),
-        )
+            if not specs or "error" in specs:
+                error_embed = discord.Embed(
+                    title="Specializations Not Found",
+                    description=specs.get("error", "Unknown error"),
+                    color=discord.Color.red(),
+                )
+                await ctx.send(embed=error_embed)
+                return
 
-        trees: list[dict] = specs.get("trees", [])
-        for tree_data in trees:
-            tree_name: str = tree_data.get("tree", "Unknown Tree")
-            talents: list[dict[str, str | int]] = tree_data.get("talents", [])
-
-            total_points: int = sum(int(t.get("rank", 0)) for t in talents)
-            talent_lines: list[str] = [
-                f"• {t.get('name', 'Unknown')} ({t.get('rank', 0)})"
-                for t in talents
-            ]
-
-            field_value: str = "\n".join(talent_lines) if talent_lines else "No points spent"
-            # Discord caps individual embed field values at 1024 characters
-            if len(field_value) > 1024:
-                field_value = field_value[:1021] + "..."
-
-            embed.add_field(
-                name=f"{tree_name} ({total_points})",
-                value=field_value,
-                inline=True,
+            embed = discord.Embed(
+                title="Specializations:",
+                description=f"**{specs['character']}**",
+                color=discord.Color.blue(),
             )
 
-        embed.set_footer(text=f"WoW {specs['version'].capitalize()} Specialization Summary")
+            trees: list[dict] = specs.get("trees", [])
+            for tree_data in trees:
+                tree_name: str = tree_data.get("tree", "Unknown Tree")
+                talents: list[dict[str, str | int]] = tree_data.get("talents", [])
 
-        await ctx.send(embed=embed)
+                total_points: int = sum(int(t.get("rank", 0)) for t in talents)
+                talent_lines: list[str] = [
+                    f"• {t.get('name', 'Unknown')} ({t.get('rank', 0)})"
+                    for t in talents
+                ]
+
+                field_value: str = "\n".join(talent_lines) if talent_lines else "No points spent"
+                # Discord caps individual embed field values at 1024 characters
+                if len(field_value) > 1024:
+                    field_value = field_value[:1021] + "..."
+
+                embed.add_field(
+                    name=f"{tree_name} ({total_points})",
+                    value=field_value,
+                    inline=True,
+                )
+
+            embed.set_footer(text=f"WoW {specs['version'].capitalize()} Specialization Summary")
+
+            await ctx.send(embed=embed)

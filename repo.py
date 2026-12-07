@@ -146,7 +146,7 @@ async def get_creature_summary(
 
     async with session.get(url, params=params, headers=headers) as response:
         if response.status == 404:
-            return {"error": f"Error: Creature {id} not found."}
+            return {"error": f"Error: Creature {creature_id} not found."}
         if response.status >= 400:
             return {"error": "HTTP Error fetching creature summary."}
 
