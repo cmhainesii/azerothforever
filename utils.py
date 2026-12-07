@@ -35,6 +35,12 @@ def format_diff(val1: int, val2: int) -> str:
     return str(diff)  # Handles negative ("-3") and zero ("0") naturally
 
 
+def formatted_name(first_name: str, last_name: str) -> str :
+
+    return f"{first_name.strip().lower().capitalize()} {last_name.strip().lower().capitalize()}"
+
+
+
 def to_wowhead_version(version: str) -> str:
     if version == "tbc":
         return "tbc"

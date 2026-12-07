@@ -290,6 +290,42 @@ class Character(commands.Cog):
 
         await ctx.send(embed=response_embed)
 
+
+
+    @commands.command(name="quests",
+                      help="List in-progress quests")
+    async def character_quests(self,
+                               ctx: commands.Context,
+                               first_name: str = commands.parameter(description="First Name"),
+                               last_name: str = commands.parameter(description="Last Name")) -> None:
+        assert self.bot.session is not None
+        token = await self.bot.get_valid_blizzard_token()
+        data = await get_quests_inprogress(self.bot.session, token, first_name, last_name)
+
+        if not data or "error" in data:
+            error_embed = discord.Embed(
+                title="Error Retrieving Quest Data",
+                description=data.get("error", "An unknown error has occurred."),
+                color=discord.Color.red())
+
+            await ctx.send(embed=error_embed)
+            return
+
+        embed = discord.Embed(
+            title="Quests: In-Progress",
+            description=f"For: **{data.get("name", "Unknown Name")}**",
+            color=discord.Color.orange()
+        )
+
+        quests = data.get("results", [])
+        for quest in quests:
+            embed.add_field(name=quest.get("name", "Unknown Name"), value="\u200b", inline=True)
+
+        embed.set_footer(text="WoW Forever: Quests In-Progress")
+        await ctx.send(embed=embed)
+
+
+
     @commands.command(name="professions", aliases=["prof", "profs"],
              help="Summary of characters professions")
     async def character_professions(self, ctx: commands.Context,
