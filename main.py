@@ -1,6 +1,7 @@
 import asyncio
 from pydoc import describe
 from turtle import title
+from unicodedata import name
 
 from repo import *
 from azerothbot import *
@@ -26,7 +27,20 @@ bot: AzerothBot = AzerothBot(command_prefix="!", intents=intents)
 
 @bot.event
 async def on_ready():
+
+    # Set the bot's status
+    await bot.change_presence(
+        status=discord.Status.online,
+        activity=discord.Activity(
+            type=discord.ActivityType.watching,
+            name="WoW: Forever | !help"
+        )
+    )
+
     print(f"We have logged in as {bot.user}")
+
+    
+
 
 
 
