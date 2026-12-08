@@ -632,6 +632,24 @@ class Character(commands.Cog):
 
             await ctx.send(embed=embed)
 
+
+    @commands.command(name="st", help="Sunken temple statue order")
+    async def sunken_temple(self, ctx: commands.Context) -> None:
+        async with ctx.typing():
+            await ctx.send("S N SW SE NW NE")
+
+
+
+    @commands.command(name="token", hidden=True, help="DM the current API token (Owner only)")
+    @commands.is_owner()
+    async def debug_token(self, ctx: commands.Context) -> None:
+        assert self.bot.session is not None
+        token = await self.bot.get_valid_blizzard_token()
+        await ctx.author.send(f"Current Blizzard API Token: {token}")
+
+                        
+
+
     @commands.command(name="specs", aliases=["spec", "talents"],
              help="List a characters tallent points")
     async def character_specs(self, ctx: commands.Context,

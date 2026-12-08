@@ -29,6 +29,9 @@ class AzerothBot(commands.Bot):
         self.session = aiohttp.ClientSession(timeout=timeout)
         await self.add_cog(Character(self))
 
+        if self.help_command:
+            self.help_command.cog = self.get_cog("Character")
+
     async def close(self) -> None:
         if self.session and not self.session.closed:
             await self.session.close()
@@ -78,5 +81,8 @@ class AzerothBot(commands.Bot):
         elif isinstance(error, commands.CommandNotFound):
             return
 
+        elif isinstance(error, commands.NotOwner):
+            await ctx.author.send("You do not have permission to run this command.")
+            return
         else:
             raise error
