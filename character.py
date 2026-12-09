@@ -23,12 +23,13 @@ class Character(commands.Cog):
             token = await self.bot.get_valid_blizzard_token()
             char_name = f"{first_name.strip().lower().capitalize()} {last_name.strip().lower().capitalize()}"
 
-            summary, equip, stats, professions, specs = await asyncio.gather(
+            summary, equip, stats, professions, specs, quests = await asyncio.gather(
                 get_character_summary(self.bot.session, token, first_name, last_name),
                 get_character_equipment(self.bot.session, token, first_name, last_name),
                 get_character_stats(self.bot.session, token, first_name, last_name),
                 get_character_professions(self.bot.session, token, first_name, last_name),
-                get_character_specs(self.bot.session, token, first_name, last_name)
+                get_character_specs(self.bot.session, token, first_name, last_name),
+                get_quests_inprogress(self.bot.session, token, first_name, last_name)
             )
 
 
@@ -177,6 +178,30 @@ class Character(commands.Cog):
                 embed.set_footer(text=f"WoW {specs['version'].capitalize()}: Specialization Summary")
 
                 responses.append(embed)
+
+                # Quests
+
+
+                if not quests or "error" in quests:
+                    errors.append(discord.Embed(
+                        title="Error Retrieving Quest Data",
+                        description=quests.get("error", "An unknown error has occurred."),
+                        color=discord.Color.red()))
+                else:
+                
+                    embed = discord.Embed(
+                        title="Quests: In-Progress",
+                        description=f"For: **{quests.get("name", "Unknown Name")}**",
+                        color=embed_color
+                    )
+
+                    quests_list = quests.get("results", [])
+                    for quest in quests_list:
+                        embed.add_field(name=quest.get("name", "Unknown Name"), value="\u200b", inline=True)
+
+                    embed.set_footer(text="WoW Forever: Quests In-Progress")
+                    
+                    responses.append(embed)
 
             
             if responses:
