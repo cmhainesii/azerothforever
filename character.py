@@ -348,23 +348,29 @@ class Character(commands.Cog):
             quests = data.get("results", [])
 
             for quest in quests[:25]:
-                embed.add_field(name=quest.get("name", "Unknown Name"), value="\u200b", inline=True)
+                name = quest.get("name", "Unknown Name")
+                id = quest.get("id", 0)
+                url = get_wowhead_quest_link(id)
+                embed.add_field(name=name, value=url, inline=True)
 
             embed.set_footer(text="WoW Forever: Quests In-Progress")
+
+            await ctx.send(embed=embed)
 
             if len(quests) > 25:
                 second_embed = discord.Embed(
                     title="Quests: In-Progress",
                     description=f"For: **{data.get("name", "Unknown Name")}**",
                     color=discord.Color.orange()
-            )
+                )
 
-            for quest in quests[25:]:
-                name = quest.get("name", "Unknown Name")
-                id = quest.get("id", 0)
-                second_embed.add_field(name=name, value=id, inline=True)
+                for quest in quests[25:]:
+                    name = quest.get("name", "Unknown Name")
+                    id = quest.get("id", 0)
+                    url = get_wowhead_quest_link(id)
+                    second_embed.add_field(name=name, value=url, inline=True)
 
-            await ctx.send(embeds=[embed, second_embed])
+                await ctx.send(embeds=[embed, second_embed])
 
 
     @commands.command(name="professions", aliases=["prof", "profs"],

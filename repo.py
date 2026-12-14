@@ -262,7 +262,7 @@ async def get_quests_inprogress(
 
         return {
             "name": char_name,
-            "results": quest_list
+            "results": quest_names
         }
 
 async def search_creatures(

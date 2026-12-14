@@ -61,6 +61,9 @@ def get_wowhead_creature_link(id: str) -> str:
     return f"{WOWHEAD_BASE_URL}/{VERSION}/npc={id}/"
 
 
+def get_wowhead_quest_link(id: str) -> str:
+    return f"{WOWHEAD_BASE_URL}/{VERSION}/quest={id}"
+
 def is_valid_version(version: str) -> bool:
     VALID_VERSIONS = { "era", "tbc", "mop", "forever" }
 
