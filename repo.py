@@ -218,6 +218,7 @@ async def search_items(
 
 async def get_quests_inprogress(
         session: aiohttp.ClientSession,
+
         access_token: str,
         first_name: str,
         last_name: str,
@@ -251,7 +252,13 @@ async def get_quests_inprogress(
         quest_names = []
 
         for quest in quest_list:
-            quest_names.append(quest.get("name", "Unknown Name"))
+            name = quest.get("name", "Unknown Name")
+            id = quest.get("id", 0)
+            quest_names.append({ 
+                    "name": name,
+                    "id": id
+            })
+            #quest_names.append(quest.get("name", "Unknown Name"))
 
         return {
             "name": char_name,

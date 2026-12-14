@@ -360,7 +360,9 @@ class Character(commands.Cog):
             )
 
             for quest in quests[25:]:
-                second_embed.add_field(name=quest.get("name", "Unknown Name"), value="\u200b", inline=True)
+                name = quest.get("name", "Unknown Name")
+                id = quest.get("id", 0)
+                second_embed.add_field(name=name, value=id, inline=True)
 
             await ctx.send(embeds=[embed, second_embed])
 
@@ -679,9 +681,11 @@ class Character(commands.Cog):
     @commands.command(name="token", hidden=True, help="DM the current API token (Owner only)")
     @commands.is_owner()
     async def debug_token(self, ctx: commands.Context) -> None:
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        await ctx.author.send(f"Current Blizzard API Token: {token}")
+
+        async with ctx.typing():
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            await ctx.author.send(f"Current Blizzard API Token: {token}")
 
                         
 
