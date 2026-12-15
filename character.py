@@ -706,7 +706,7 @@ class Character(commands.Cog):
     @commands.is_owner()
     async def debug_token(self, ctx: commands.Context) -> None:
 
-        async with ctx.typing():
+        async with ctx.author.typing():
             assert self.bot.session is not None
             token = await self.bot.get_valid_blizzard_token()
             await ctx.author.send(f"Current Blizzard API Token: {token}")
