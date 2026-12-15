@@ -23,7 +23,7 @@ class Character(commands.Cog):
             token = await self.bot.get_valid_blizzard_token()
             char_name = f"{first_name.strip().lower().capitalize()} {last_name.strip().lower().capitalize()}"
 
-            summary, equip, stats, professions, specs, quests = await asyncio.gather(
+            summary, equip, stats, professions, specs, quest_data = await asyncio.gather(
                 get_character_summary(self.bot.session, token, first_name, last_name),
                 get_character_equipment(self.bot.session, token, first_name, last_name),
                 get_character_stats(self.bot.session, token, first_name, last_name),
@@ -182,27 +182,45 @@ class Character(commands.Cog):
                 # Quests
 
 
-                if not quests or "error" in quests:
+
+                if not quest_data or "error" in quest_data:
                     errors.append(discord.Embed(
                         title="Error Retrieving Quest Data",
-                        description=quests.get("error", "An unknown error has occurred."),
+                        description=quest_data.get("error", "An unknown error has occurred."),
                         color=discord.Color.red()))
                 else:
-                
                     embed = discord.Embed(
                         title="Quests: In-Progress",
-                        description=f"For: **{quests.get("name", "Unknown Name")}**",
-                        color=embed_color
+                        description=f"For: **{quest_data.get("name", "Unknown Name")}**",
+                        color=discord.Color.orange()
                     )
-
-                    quests_list = quests.get("results", [])
-                    for quest in quests_list:
-                        embed.add_field(name=quest.get("name", "Unknown Name"), value="\u200b", inline=True)
-
+        
+                    quests = quest_data.get("results", [])
+        
+                    for quest in quests[:25]:
+                        name = quest.get("name", "Unknown Name")
+                        id = quest.get("id", 0)
+                        url = get_wowhead_quest_link(id)
+                        embed.add_field(name=name, value=url, inline=True)
+        
                     embed.set_footer(text="WoW Forever: Quests In-Progress")
-                    
+        
                     responses.append(embed)
 
+                    if len(quests) > 25:
+                        embed = discord.Embed(
+                            title="Quests: In-Progress",
+                            description=f"For: **{quest_data.get("name", "Unknown Name")}**",
+                            color=discord.Color.orange()
+                        )
+        
+                        for quest in quests[25:]:
+                            name = quest.get("name", "Unknown Name")
+                            id = quest.get("id", 0)
+                            url = get_wowhead_quest_link(id)
+                            embed.add_field(name=name, value=url, inline=True)
+        
+                        responses.append(embed)
             
             if responses:
                 await ctx.author.send(embeds=responses)
