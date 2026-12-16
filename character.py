@@ -556,6 +556,7 @@ class Character(commands.Cog):
             embed.add_field(name="Faction", value=summary['faction'], inline=True)
             embed.add_field(name="Ruleset", value=summary['ruleset'], inline=True)
             embed.add_field(name="Guild", value=guild_display, inline=True)
+            embed.add_field(name="Gender", value=summary['gender'], inline=True)
 
             embed.set_footer(text=f"WoW: {summary['version'].capitalize()} Character Summary")
 
