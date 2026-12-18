@@ -36,6 +36,9 @@ class Character(commands.Cog):
             responses = []
             errors = []
 
+
+            # Character Summary
+
             if not summary or "error" in summary:
                 errors.append(discord.Embed(
                     title="Character Summary Not Found",
@@ -50,7 +53,7 @@ class Character(commands.Cog):
 
                 embed = discord.Embed(
                     title=char_name,
-                    description=f"Level **{summary['level']}** {summary['race']} {char_class}",
+                    description=f"Level **{summary['level']}** {summary['race']} {char_class} ({summary['gender']})",
                     color=embed_color)
 
                 embed.add_field(name="Item Level", value=str(summary['ilvl']), inline=True)
@@ -192,7 +195,7 @@ class Character(commands.Cog):
                     embed = discord.Embed(
                         title="Quests: In-Progress",
                         description=f"For: **{quest_data.get("name", "Unknown Name")}**",
-                        color=discord.Color.orange()
+                        color=embed_color
                     )
         
                     quests = quest_data.get("results", [])
@@ -211,7 +214,7 @@ class Character(commands.Cog):
                         embed = discord.Embed(
                             title="Quests: In-Progress",
                             description=f"For: **{quest_data.get("name", "Unknown Name")}**",
-                            color=discord.Color.orange()
+                            color=embed_color
                         )
         
                         for quest in quests[25:]:
@@ -547,7 +550,7 @@ class Character(commands.Cog):
 
             embed = discord.Embed(
                 title=f"{summary['first_name']} {summary['last_name']}",
-                description=f"Level **{summary['level']}** {summary['race']} {char_class}",
+                description=f"Level **{summary['level']}** {summary['race']} {char_class} ({summary['gender']})",
                 color=embed_color
             )
 
@@ -556,7 +559,7 @@ class Character(commands.Cog):
             embed.add_field(name="Faction", value=summary['faction'], inline=True)
             embed.add_field(name="Ruleset", value=summary['ruleset'], inline=True)
             embed.add_field(name="Guild", value=guild_display, inline=True)
-            embed.add_field(name="Gender", value=summary['gender'], inline=True)
+            #embed.add_field(name="Gender", value=summary['gender'], inline=True)
 
             embed.set_footer(text=f"WoW: {summary['version'].capitalize()} Character Summary")
 
