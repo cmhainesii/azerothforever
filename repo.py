@@ -249,12 +249,12 @@ async def get_quests_inprogress(
         if not quest_list or len(quest_list) <= 0:
             return {"error": "No quest data was returned."}
 
-        quest_names = []
+        quest_data = []
 
         for quest in quest_list:
             name = quest.get("name", "Unknown Name")
             id = quest.get("id", 0)
-            quest_names.append({ 
+            quest_data.append({ 
                     "name": name,
                     "id": id
             })
@@ -262,7 +262,7 @@ async def get_quests_inprogress(
 
         return {
             "name": char_name,
-            "results": quest_names
+            "results": quest_data
         }
 
 async def search_creatures(
@@ -496,7 +496,7 @@ async def get_character_summary(
         cls = data.get("character_class", {}).get("name", "Unknown Class")
         ruleset = data.get("ruleset", {}).get("name", "Unknown Ruleset")
         faction = data.get("faction", {}).get("name", "Unknown Faction")
-        ilvl = data.get("equipped_item_level", 0)
+        ilvl = data.get("equipped_item_level", "Unavailable")
         gender = data.get("gender", {}).get("name", "Unknown Gender")
         xp_progress_pct = get_xp_progress(level, data.get("experience", 0))
 

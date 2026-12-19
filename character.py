@@ -276,65 +276,72 @@ class Character(commands.Cog):
                                 ), last_name2: str = commands.parameter(
                                     description="Player 2 - Last Name"
                                 )) -> None:
-        assert self.bot.session is not None
-        token = await self.bot.get_valid_blizzard_token()
-        char1 = await get_character_summary(self.bot.session, token, first_name1, last_name1)
-        char2 = await get_character_summary(self.bot.session, token, first_name2, last_name2)
 
-        c1_name = f"{first_name1.strip().lower().capitalize()} {last_name1.strip().lower().capitalize()}"
-        c2_name = f"{first_name2.strip().lower().capitalize()} {last_name2.strip().lower().capitalize()}"
+        async with ctx.typing():
+            assert self.bot.session is not None
+            token = await self.bot.get_valid_blizzard_token()
+            char1 = await get_character_summary(self.bot.session, token, first_name1, last_name1)
+            char2 = await get_character_summary(self.bot.session, token, first_name2, last_name2)
 
-        if not char1 or "error" in char1:
-            error_embed = discord.Embed(
-                title="Character Summary Error",
-                description=(f"An error occurred fetching data for '{first_name1} {last_name1}'."),
-                color=discord.Color.red()
-            )
-            await ctx.send(embed=error_embed)
-            return
+            c1_name = f"{first_name1.strip().lower().capitalize()} {last_name1.strip().lower().capitalize()}"
+            c2_name = f"{first_name2.strip().lower().capitalize()} {last_name2.strip().lower().capitalize()}"
 
-        if not char2 or "error" in char2:
-            error_embed = discord.Embed(
-                title="Character Summary Error",
-                description=f"An error occurred fetching data for '{first_name2} {last_name2}'.",
-                color=discord.Color.red()
-            )
-            await ctx.send(embed=error_embed)
-            return
+            if not char1 or "error" in char1:
+                error_embed = discord.Embed(
+                    title="Character Summary Error",
+                    description=(f"An error occurred fetching data for '{first_name1} {last_name1}'."),
+                    color=discord.Color.red()
+                )
+                await ctx.send(embed=error_embed)
+                return
 
-        level_difference = format_diff(char1['level'], char2['level'])
-        item_level_difference = format_diff(char1['ilvl'], char2['ilvl'])
+            if not char2 or "error" in char2:
+                error_embed = discord.Embed(
+                    title="Character Summary Error",
+                    description=f"An error occurred fetching data for '{first_name2} {last_name2}'.",
+                    color=discord.Color.red()
+                )
+                await ctx.send(embed=error_embed)
+                return
 
-        response_embed = discord.Embed(
-            title="Character Comparison",
-            color = discord.Color.orange()
-        )
-
+            level_difference = format_diff(char1['level'], char2['level'])
         
-        response_embed.add_field(
-            name=c1_name, 
-            value=(
-                f"Level **{char1['level']}** {char1['race']} {char1['class']}\n"
-                f"Item Level: **{char1['ilvl']}**"),
-                inline=True)
+            
+            ## *****
+            ## Temporarily disabling item level comparison as it's missing from the API currently
+            #item_level_difference = format_diff(char1['ilvl'], char2['ilvl'])
+            item_level_difference = "Unavailable"
 
-        response_embed.add_field(
-            name="Difference",
-            value=(
-                f"Level: **{level_difference}**\n"
-                f"Item Level: **{item_level_difference}**"),
-                inline=True)
+            response_embed = discord.Embed(
+                title="Character Comparison",
+                color = discord.Color.orange()
+            )
 
-        response_embed.add_field(
-            name=c2_name,
-            value=(
-                f"Level **{char2['level']}** {char2['race']} {char2['class']}\n"
-                f"Item Level: **{char2['ilvl']}**"),
-                inline=True)
+            
+            response_embed.add_field(
+                name=c1_name, 
+                value=(
+                    f"Level **{char1['level']}** {char1['race']} {char1['class']}\n"
+                    f"Item Level: **{char1['ilvl']}**"),
+                    inline=True)
 
-        response_embed.set_footer(text=f"Perspective: {c1_name} | WoW: {char1['version'].capitalize()}")
+            response_embed.add_field(
+                name="Difference",
+                value=(
+                    f"Level: **{level_difference}**\n"
+                    f"Item Level: **{item_level_difference}**"),
+                    inline=True)
 
-        await ctx.send(embed=response_embed)
+            response_embed.add_field(
+                name=c2_name,
+                value=(
+                    f"Level **{char2['level']}** {char2['race']} {char2['class']}\n"
+                    f"Item Level: **{char2['ilvl']}**"),
+                    inline=True)
+
+            response_embed.set_footer(text=f"Perspective: {c1_name} | WoW: {char1['version'].capitalize()}")
+
+            await ctx.send(embed=response_embed)
 
 
 
