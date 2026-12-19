@@ -505,7 +505,7 @@ async def get_character_summary(
         if "guild" in data:
             guild_name = data["guild"].get("name")
             if guild_name:
-                guild_info = f" | Guild: <{guild_name}>"
+                guild_info = f" | Guild: {guild_name}"
 
         return {
                 "first_name": name.capitalize(),
