@@ -1,10 +1,36 @@
 # Repository for WoW Data Retrieval
 
+import json
+import token
+
 import aiohttp
 import os
 import time
 
 from utils import *
+
+
+
+
+async def _blizzard_get(
+        session: aiohttp.ClientSession,
+        token: str,
+        path: str,
+        namespace: str,
+        region: str = "us",
+        locale: str = "en_US"
+) -> dict | None:
+    url = f"https://{region}.api.blizzard.com{path}"
+    headers = {"Authorization": f"Bearer {token}"}
+    params = {"namespace": namespace, "locale": locale}
+
+    async with session.get(url, headers=headers, params=params) as resp:
+        if resp.status == 404:
+            return None
+        if resp.status >= 400:
+            body = await resp.text()
+            raise RuntimeError(f"Blizzard API error {resp.status} on {path}: {body}")
+        return await resp.json()
 
 
 async def get_realm_status(
@@ -19,23 +45,19 @@ async def get_realm_status(
     statuses = []
 
     for rid in ruleset_ids:
-        url = f"https://{region}.api.blizzard.com/data/wow/ruleset/{rid}"
-        params = {"namespace": namespace, "locale": locale}
-        headers = {"Authorization": f"Bearer {access_token}"}
+        path = f"/data/wow/ruleset/{rid}"
 
-        async with session.get(url, params=params, headers=headers) as response:
-            if response.status == 404:
-                return {"error": f"Error: Unable to determine server status."}
-            if response.status >= 400:
-                return {"error": "HTTP Error retrieving server status."}
+        data = await _blizzard_get(session, access_token, path, namespace)
 
-            data = await response.json()
+        if not data or "error" in data:
+            return {"error": "Missing or invalid quest data."}
 
-            statuses.append({
-                "id": data.get("id",0),
-                "name": data.get("name", "Unknown Name"),
-                "status": data.get("status", {}).get("name", "Unknown Status")
-            })
+
+        statuses.append({
+            "id": data.get("id",0),
+            "name": data.get("name", "Unknown Name"),
+            "status": data.get("status", {}).get("name", "Unknown Status")
+        })
 
     return {
         "rulesets": statuses,
@@ -56,35 +78,30 @@ async def get_character_stats(
     namespace = f"profile-{VERSION}-{region}"
     category = "effective" if effective else "base"
 
-    url = f"https://{region}.api.blizzard.com/profile/wow/character/{char_slug}/statistics"
-    params = {"namespace": namespace, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
+    path = f"/profile/wow/character/{char_slug}/statistics"
 
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": "Error: Unable to determine server status. Try again later."}
-        if response.status >= 400:
-            return {"error": "HTTP Error retrieving server status. Try again later."}
+    data = await _blizzard_get(session, access_token, path, namespace)
 
-        data = await response.json()
+    if not data or "error" in data:
+        return {"error": "Missing or invalid character stat data."}
 
-        name = formatted_name(first_name, last_name)
-        strength = data.get("strength", {}).get(category, 0)
-        agility = data.get("agility", {}).get(category, 0)
-        stamina = data.get("stamina", {}).get(category, 0)
-        intellect = data.get("intellect", {}).get(category, 0)
-        spirit = data.get("spirit", {}).get(category, 0)
-        armor = data.get("armor", {}).get(category, 0)
+    name = formatted_name(first_name, last_name)
+    strength = data.get("strength", {}).get(category, 0)
+    agility = data.get("agility", {}).get(category, 0)
+    stamina = data.get("stamina", {}).get(category, 0)
+    intellect = data.get("intellect", {}).get(category, 0)
+    spirit = data.get("spirit", {}).get(category, 0)
+    armor = data.get("armor", {}).get(category, 0)
 
-        return {
-            "name": name,
-            "strength": strength,
-            "agility": agility,
-            "stamina": stamina,
-            "intellect": intellect,
-            "spirit": spirit,
-            "armor": armor,
-        }
+    return {
+        "name": name,
+        "strength": strength,
+        "agility": agility,
+        "stamina": stamina,
+        "intellect": intellect,
+        "spirit": spirit,
+        "armor": armor,
+    }
     
 
 async def get_item_summary(
@@ -228,42 +245,33 @@ async def get_quests_inprogress(
     namespace = f"profile-{VERSION}-{region}"
     char_name = formatted_name(first_name, last_name)
     name_slug = format_slug(f"{first_name} {last_name}")
+    path = f"/profile/wow/character/{name_slug}/quests"
 
-    url = f"https://{region}.api.blizzard.com/profile/wow/character/{name_slug}/quests"
-    params = {"namespace": namespace, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
+    data = await _blizzard_get(session, access_token, path, namespace)
 
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": f"Error: Character '{char_name}' not found."}
-        if response.status >= 400:
-            return {"error": "HTTP Error searching quests."}
+    if not data or "error" in data:
+        return {"error": "No quest data was returned."}
 
-        data = await response.json()
+    quest_list = data.get("in_progress", [])
 
-        if not data or "error" in data:
-            return {"error": "No quest data was returned."}
+    if not quest_list or len(quest_list) <= 0:
+        return {"error": "No quest data was returned."}
 
-        quest_list = data.get("in_progress", [])
+    quest_data = []
 
-        if not quest_list or len(quest_list) <= 0:
-            return {"error": "No quest data was returned."}
+    for quest in quest_list:
+        name = quest.get("name", "Unknown Name")
+        id = quest.get("id", 0)
+        quest_data.append({ 
+                "name": name,
+                "id": id
+        })
+        #quest_names.append(quest.get("name", "Unknown Name"))
 
-        quest_data = []
-
-        for quest in quest_list:
-            name = quest.get("name", "Unknown Name")
-            id = quest.get("id", 0)
-            quest_data.append({ 
-                    "name": name,
-                    "id": id
-            })
-            #quest_names.append(quest.get("name", "Unknown Name"))
-
-        return {
-            "name": char_name,
-            "results": quest_data
-        }
+    return {
+        "name": char_name,
+        "results": quest_data
+    }
 
 async def search_creatures(
         session: aiohttp.ClientSession,
