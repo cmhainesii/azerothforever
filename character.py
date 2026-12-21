@@ -327,7 +327,7 @@ class Character(commands.Cog):
 
             response_embed.add_field(
                 name="Difference",
-                value=(
+                value=( 
                     f"Level: **{level_difference}**\n"
                     f"Item Level: **{item_level_difference}**"),
                     inline=True)

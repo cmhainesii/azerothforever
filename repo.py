@@ -10,7 +10,8 @@ import time
 from utils import *
 
 
-
+def generate_error(message: str) -> dict:
+    return {"error": message}
 
 async def _blizzard_get(
         session: aiohttp.ClientSession,
@@ -18,11 +19,15 @@ async def _blizzard_get(
         path: str,
         namespace: str,
         region: str = "us",
-        locale: str = "en_US"
+        locale: str = "en_US",
+        additional_params: dict | None = None
 ) -> dict | None:
     url = f"https://{region}.api.blizzard.com{path}"
     headers = {"Authorization": f"Bearer {token}"}
     params = {"namespace": namespace, "locale": locale}
+
+    if additional_params:
+        params.update(additional_params)
 
     async with session.get(url, headers=headers, params=params) as resp:
         if resp.status == 404:
@@ -113,38 +118,32 @@ async def get_item_summary(
 ) -> dict:
 
     namespace = f"static-{VERSION}-{region}"
+    path = f"/data/wow/item/{item_id}"
+    
+    data = await _blizzard_get(session, access_token, path, namespace)
 
-    url = f"https://{region}.api.blizzard.com/data/wow/item/{item_id}"
-    params = {"namespace": namespace, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
+    if not data or "error" in data:
+        return generate_error("Missing or invalid item data.")
 
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": f"Error: Item {item_id} not found."}
-        if response.status >= 400:
-            return {"error": f"HTTP Error fetching item summary."}
+    name = data.get("name", "Unknown Item")
+    level = data.get("level", 0)
+    id = data.get("id", 0)
+    req_level = data.get("required_level", 0)
+    item_class = data.get("item_class", {}).get("name", "Unknown Class")
+    item_subclass = data.get("item_subclass", {}).get("name", "Unknown Subclass")
+    purchase_price = format_with_gold(data.get("purchase_price", 0))
+    wowhead_url = get_wowhead_item_link(id)
 
-        data = await response.json()
-
-        name = data.get("name", "Unknown Item")
-        level = data.get("level", 0)
-        id = data.get("id", 0)
-        req_level = data.get("required_level", 0)
-        item_class = data.get("item_class", {}).get("name", "Unknown Class")
-        item_subclass = data.get("item_subclass", {}).get("name", "Unknown Subclass")
-        purchase_price = format_with_gold(data.get("purchase_price", 0))
-        wowhead_url = get_wowhead_item_link(id)
-
-        return {
-            "name": name,
-            "level": level,
-            "id": id,
-            "req_level": req_level,
-            "item_class": item_class,
-            "item_subclass": item_subclass,
-            "purchase_price": purchase_price,
-            "wowhead_url": wowhead_url,
-        }
+    return {
+        "name": name,
+        "level": level,
+        "id": id,
+        "req_level": req_level,
+        "item_class": item_class,
+        "item_subclass": item_subclass,
+        "purchase_price": purchase_price,
+        "wowhead_url": wowhead_url,
+    }
 
 
 async def get_creature_summary(
@@ -157,33 +156,28 @@ async def get_creature_summary(
 
     namespace = f"static-{VERSION}-{region}"
 
-    url = f"https://{region}.api.blizzard.com/data/wow/creature/{creature_id}"
-    params = {"namespace": namespace, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
+    path = f"/data/wow/creature/{creature_id}"
 
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": f"Error: Creature {creature_id} not found."}
-        if response.status >= 400:
-            return {"error": "HTTP Error fetching creature summary."}
+    data = await _blizzard_get(session, access_token, path, namespace)
 
-        data = await response.json()
+    if not data or "error" in data:
+        return generate_error("Invalid or missing creature data.")
 
-        c_id = data.get("id", creature_id)
-        c_name = data.get("name", "Unknown")
-        t_name = data.get("type", {}).get("name", "Unknown")
-        family = data.get("family", {}).get("name", "Unknown")
-        tameable = "Yes" if data.get("is_tameable") else "No"
-        wowhead_url = get_wowhead_creature_link(creature_id)
+    c_id = data.get("id", creature_id)
+    c_name = data.get("name", "Unknown")
+    t_name = data.get("type", {}).get("name", "Unknown")
+    family = data.get("family", {}).get("name", "Unknown")
+    tameable = "Yes" if data.get("is_tameable") else "No"
+    wowhead_url = get_wowhead_creature_link(creature_id)
 
-        return {
-            "id": c_id,
-            "name": c_name,
-            "type": t_name,
-            "family": family,
-            "tameable": tameable,
-            "wowhead_url": wowhead_url
-        }
+    return {
+        "id": c_id,
+        "name": c_name,
+        "type": t_name,
+        "family": family,
+        "tameable": tameable,
+        "wowhead_url": wowhead_url
+    }
 
 async def search_items(
         session: aiohttp.ClientSession,
@@ -196,41 +190,36 @@ async def search_items(
 
     namespace = f"static-{VERSION}-{region}"
 
-    url = f"https://{region}.api.blizzard.com/data/wow/search/item"
-    params = {"namespace": namespace, f"name.{locale}": search_query,
-              "orderby": "id", "_page": 1, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
-
+    path = f"/data/wow/search/item"
+    params = {f"name.{locale}": search_query,
+              "orderby": "id", "_page": 1}
     search_terms = search_query.lower().split()
     items_found = []
 
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": f"Error: Item '{search_query}' not found."}
-        if response.status >= 400:
-            return {"error": "HTTP Error searching items."}
+    data = await _blizzard_get(session, access_token, path, namespace, region, locale, params)
 
-        data = await response.json()
+    if not data or "error" in data:
+        return generate_error("An error occurred fetching data from the server.")
 
-        results = data.get("results", [])
+    results = data.get("results", [])
 
-        if not results or len(results) == 0:
-            return {"error": "No items found."}
+    if not results or len(results) == 0:
+        return {"error": "No items found."}
 
-        for item in results:
-            current = item.get("data", {})
-            id = current.get("id")
-            name = current.get("name", {}).get(locale, "Unknown")
+    for item in results:
+        current = item.get("data", {})
+        id = current.get("id")
+        name = current.get("name", {}).get(locale, "Unknown")
 
-            if id and all(term in name.lower() for term in search_terms):
-                items_found.append({"id": id, "name": name})
-            if len(items_found) > max_results:
-                break
+        if id and all(term in name.lower() for term in search_terms):
+            items_found.append({"id": id, "name": name})
+        if len(items_found) > max_results:
+            break
 
-        return {
-            "query": search_query,
-            "results": items_found
-        }
+    return {
+        "query": search_query,
+        "results": items_found
+    }
 
 
 async def get_quests_inprogress(
@@ -284,41 +273,35 @@ async def search_creatures(
 
     namespace = f"static-{VERSION}-{region}"
 
-    url = f"https://{region}.api.blizzard.com/data/wow/search/creature"
-    params = {"namespace": namespace, f"name.{locale}": query, "orderby": "id", "_page": 1, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
-
-
+    path = f"/data/wow/search/creature"
+    params = {f"name.{locale}": query, "orderby": "id", "_page": 1}
     search_terms = query.lower().split()
     creatures_found = []
 
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": f"Error: Creature '{query}' not found."}
-        if response.status >= 400:
-            return {"error": "HTTP Error searching creatures."}
+    data = await _blizzard_get(session, access_token, path, namespace, region, locale, params)
 
-        data = await response.json()
+    if not data or "error" in data:
+        return generate_error("An error occurred fetching data from the server.")
 
-        results = data.get("results", [])
+    results = data.get("results", [])
 
-        if not results or len(results) == 0:
-            return {"error": "No creatures found."}
+    if not results or len(results) == 0:
+        return {"error": "No creatures found."}
 
-        for item in results:
-            current = item.get("data", {})
-            id = current.get("id")
-            name = current.get("name", {}).get(locale, "Unknown")
+    for item in results:
+        current = item.get("data", {})
+        id = current.get("id")
+        name = current.get("name", {}).get(locale, "Unknown")
 
-            if id and all(term in name.lower() for term in search_terms):
-                creatures_found.append({"id": id, "name": name})
-            if len(creatures_found) > max_results:
-                break
+        if id and all(term in name.lower() for term in search_terms):
+            creatures_found.append({"id": id, "name": name})
+        if len(creatures_found) > max_results:
+            break
 
-        return {
-            "query": query,
-            "results": creatures_found
-        }
+    return {
+        "query": query,
+        "results": creatures_found
+    }
 
 
 async def get_character_equipment(
@@ -333,34 +316,30 @@ async def get_character_equipment(
     char_slug = format_slug(f"{first_name} {last_name}")
     namespace = f"profile-{VERSION}-{region}"
 
-    url = f"https://{region}.api.blizzard.com/profile/wow/character/{char_slug}/equipment"
-    params = {"namespace": namespace, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
+    path = f"/profile/wow/character/{char_slug}/equipment"
 
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": f"Character '{formatted_name(first_name, last_name)}' not found."}
-        if response.status >= 400:
-            return {"error": f"HTTP Error fetching character: {response.status}"}
+    data = await _blizzard_get(session, access_token, path, namespace, region, locale)
 
-        data = await response.json()
-        equip_data: list[dict] = data.get("equipped_items", [])
-        if not equip_data:
-            return {"error": "No equipment data found."}
+    if not data or "error" in data:
+        return generate_error("An error occurred fetching character equipment data.")
+    
+    equip_data: list[dict] = data.get("equipped_items", [])
+    if not equip_data:
+        return {"error": "No equipment data found."}
 
-        equipment = [
-            {
-                "slot": piece.get("slot", {}).get("name", "Slot"),
-                "name": piece.get("name", "Unknown Item")
-            }
-            for piece in equip_data
-        ]
-
-        return {
-            "character": formatted_name(first_name, last_name),
-            "version": VERSION,
-            "equipment": equipment
+    equipment = [
+        {
+            "slot": piece.get("slot", {}).get("name", "Slot"),
+            "name": piece.get("name", "Unknown Item")
         }
+        for piece in equip_data
+    ]
+
+    return {
+        "character": formatted_name(first_name, last_name),
+        "version": VERSION,
+        "equipment": equipment
+    }
 
 
 async def get_character_specs(
@@ -375,47 +354,43 @@ async def get_character_specs(
     full_name = f"{first_name.lower().capitalize()} {last_name.lower().capitalize()}"
     namespace = f"profile-{VERSION}-{region}"
 
-    url = f"https://{region}.api.blizzard.com/profile/wow/character/{char_slug}/specializations"
-    params = {"namespace": namespace, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
+    path = f"/profile/wow/character/{char_slug}/specializations"
 
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": f"Character '{full_name}' not found."}
-        if response.status >= 400:
-            return {"error": f"HTTP Error fetching specializations: {response.status}"}
+    data = await _blizzard_get(session, access_token, path, namespace, region, locale)
 
-        data: dict = await response.json()
+    if not data or "error" in data:
+        return generate_error("An error occurred fetching character spec data.")
 
-        spec_groups: list[dict] = data.get("specialization_groups", [])
-        active_group = next((g for g in spec_groups if g.get("is_active")), None)
 
-        if not active_group:
-            return {"error": f"No active specialization found for '{full_name}'."}
+    spec_groups: list[dict] = data.get("specialization_groups", [])
+    active_group = next((g for g in spec_groups if g.get("is_active")), None)
 
-        trees: list[dict] = []
-        for tree in active_group.get("specializations") or []:
-            tree_name: str = tree.get("specialization", {}).get("name", "Unknown Tree")
-            talents_raw: list[dict] = tree.get("talents") or []
+    if not active_group:
+        return {"error": f"No active specialization found for '{full_name}'."}
 
-            talents: list[dict[str, str | int]] = [
-                {
-                    "name": t.get("talent", {}).get("name", "Unknown"),
-                    "rank": t.get("talent_rank", 0),
-                }
-                for t in talents_raw
-            ]
+    trees: list[dict] = []
+    for tree in active_group.get("specializations") or []:
+        tree_name: str = tree.get("specialization", {}).get("name", "Unknown Tree")
+        talents_raw: list[dict] = tree.get("talents") or []
 
-            trees.append({
-                "tree": tree_name,
-                "talents": talents,
-            })
+        talents: list[dict[str, str | int]] = [
+            {
+                "name": t.get("talent", {}).get("name", "Unknown"),
+                "rank": t.get("talent_rank", 0),
+            }
+            for t in talents_raw
+        ]
 
-        return {
-            "character": full_name,
-            "version": VERSION,
-            "trees": trees,
-        }
+        trees.append({
+            "tree": tree_name,
+            "talents": talents,
+        })
+
+    return {
+        "character": full_name,
+        "version": VERSION,
+        "trees": trees,
+    }
 
 
 async def get_character_professions(
@@ -430,45 +405,39 @@ async def get_character_professions(
     char_name = formatted_name(first_name, last_name)
     namespace = f"profile-{VERSION}-{region}"
 
-    url = f"https://{region}.api.blizzard.com/profile/wow/character/{char_slug}/professions"
-    params = {"namespace": namespace, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
+    path = f"/profile/wow/character/{char_slug}/professions"
 
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": f"Profession data for '{char_name}' not found."}
-        if response.status >= 400:
-            return {"error": f"HTTP Error fetching profession data: {response.status}"}
 
-        data = await response.json()
+    data = await _blizzard_get(session, access_token, path, namespace, region, locale)
 
-        if not data:
-            return {"error": f"Unable to retrieve profession data for '{char_name}'."}
-        
-        primary = []
-        secondary = []
 
-        primaries = data.get("primaries", [])
-        secondaries = data.get("secondaries", [])
+    if not data:
+        return {"error": f"Unable to retrieve profession data for '{char_name}'."}
+    
+    primary = []
+    secondary = []
 
-        for p in primaries:
-            primary.append({
-                "name": p.get("profession", {}).get("name", "Unknown Profession Name"),
-                "skill": p["tiers"][0]["skill_points"],
-                "max_skill": p["tiers"][0]["max_skill_points"]
-            })
+    primaries = data.get("primaries", [])
+    secondaries = data.get("secondaries", [])
 
-        for p in secondaries:
-            secondary.append({
-                            "name": p.get("profession", {}).get("name", "Unknown Profession Name"),
-                            "skill": p["tiers"][0]["skill_points"],
-                            "max_skill": p["tiers"][0]["max_skill_points"]
-                        })
+    for p in primaries:
+        primary.append({
+            "name": p.get("profession", {}).get("name", "Unknown Profession Name"),
+            "skill": p["tiers"][0]["skill_points"],
+            "max_skill": p["tiers"][0]["max_skill_points"]
+        })
 
-        return {
-            "primary": primary,
-            "secondary": secondary
-        }
+    for p in secondaries:
+        secondary.append({
+                        "name": p.get("profession", {}).get("name", "Unknown Profession Name"),
+                        "skill": p["tiers"][0]["skill_points"],
+                        "max_skill": p["tiers"][0]["max_skill_points"]
+                    })
+
+    return {
+        "primary": primary,
+        "secondary": secondary
+    }
 
 async def get_character_summary(
         session: aiohttp.ClientSession,
@@ -482,50 +451,46 @@ async def get_character_summary(
     char_name = format_slug(f"{first_name} {last_name}")
     namespace = f"profile-{VERSION}-{region}"
 
-    url = f"https://{region}.api.blizzard.com/profile/wow/character/{char_name}"
-    params = {"namespace": namespace, "locale": locale}
-    headers = {"Authorization": f"Bearer {access_token}"}
+    path = f"/profile/wow/character/{char_name}"
     
-    async with session.get(url, params=params, headers=headers) as response:
-        if response.status == 404:
-            return {"error": f"Character '{formatted_name(first_name, last_name)}' not found."}
-        if response.status >= 400:
-            return {"error": f"HTTP Error fetching character: {response.status}"}
+    data = await _blizzard_get(session, access_token, path, namespace, region, locale)
 
-        data: dict = await response.json()
+    if not data or "error" in data:
+        return generate_error("An error occurred fetching character data.")
 
-        
 
-        # Grab the necessary data
-        name = data.get("name", first_name)
-        surname = data.get("surname", last_name)
-        level = data.get("level", 0)
-        race = data.get("race", {}).get("name", "Unknown Race")
-        cls = data.get("character_class", {}).get("name", "Unknown Class")
-        ruleset = data.get("ruleset", {}).get("name", "Unknown Ruleset")
-        faction = data.get("faction", {}).get("name", "Unknown Faction")
-        ilvl = data.get("equipped_item_level", "Unavailable")
-        gender = data.get("gender", {}).get("name", "Unknown Gender")
-        xp_progress_pct = get_xp_progress(level, data.get("experience", 0))
+    
 
-        # Guild is omitted from JSON if player is unguilded
-        guild_info = ""
-        if "guild" in data:
-            guild_name = data["guild"].get("name")
-            if guild_name:
-                guild_info = f" | Guild: {guild_name}"
+    # Grab the necessary data
+    name = data.get("name", first_name)
+    surname = data.get("surname", last_name)
+    level = data.get("level", 0)
+    race = data.get("race", {}).get("name", "Unknown Race")
+    cls = data.get("character_class", {}).get("name", "Unknown Class")
+    ruleset = data.get("ruleset", {}).get("name", "Unknown Ruleset")
+    faction = data.get("faction", {}).get("name", "Unknown Faction")
+    ilvl = data.get("equipped_item_level", "Unavailable")
+    gender = data.get("gender", {}).get("name", "Unknown Gender")
+    xp_progress_pct = get_xp_progress(level, data.get("experience", 0))
 
-        return {
-                "first_name": name.capitalize(),
-                "last_name": surname.capitalize(),
-                "level": level,
-                "race": race,
-                "class": cls,
-                "faction": faction,
-                "ilvl": ilvl,
-                "gender": gender,
-                "guild": guild_info,
-                "version": "forever",
-                "xp_progress_pct": xp_progress_pct,
-                "ruleset": ruleset
-            }
+    # Guild is omitted from JSON if player is unguilded
+    guild_info = ""
+    if "guild" in data:
+        guild_name = data["guild"].get("name")
+        if guild_name:
+            guild_info = f" | Guild: {guild_name}"
+
+    return {
+            "first_name": name.capitalize(),
+            "last_name": surname.capitalize(),
+            "level": level,
+            "race": race,
+            "class": cls,
+            "faction": faction,
+            "ilvl": ilvl,
+            "gender": gender,
+            "guild": guild_info,
+            "version": "forever",
+            "xp_progress_pct": xp_progress_pct,
+            "ruleset": ruleset
+        }
